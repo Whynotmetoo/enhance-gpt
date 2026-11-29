@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { collectTurnElements, conversationMutationRoot, observeConversationMutations } from "../src/content/features/conversationOutline/domOutline.ts";
+import { collectTurnElements, conversationMutationRoot, exactOutlineElement, observeConversationMutations } from "../src/content/features/conversationOutline/domOutline.ts";
 
 function fixture(run) {
   const saved = { document: globalThis.document, getComputedStyle: globalThis.getComputedStyle, MutationObserver: globalThis.MutationObserver };
@@ -33,6 +33,18 @@ test("collection and observation ignore hidden retained mains and threads", () =
   const thread = root(true, [latest]);
   state.threads.push(thread);
   assert.equal(conversationMutationRoot(), thread);
+}));
+
+test("navigation resolves a shared message id in the visible transcript", () => fixture(({ root, state }) => {
+  const selector = '[data-chatgpt-selection-message-id="shared"]';
+  const hiddenMessage = { closest: () => null, getBoundingClientRect: () => ({ width: 0, height: 0 }) };
+  const visibleMessage = { closest: () => null, getBoundingClientRect: () => ({ width: 100, height: 24 }) };
+  const visible = root(true);
+  visible.querySelectorAll = (query) => query === selector ? [visibleMessage] : [];
+  state.mains = [root(false), visible];
+  document.querySelector = (query) => query === selector ? hiddenMessage : null;
+
+  assert.equal(exactOutlineElement({ messageId: "shared", headingIndex: null }), visibleMessage);
 }));
 
 test("missing visible roots collect no stale turns and observe body until mounting", () => fixture(({ root, body, state }) => {

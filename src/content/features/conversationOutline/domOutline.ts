@@ -9,7 +9,7 @@ import {
 import type { DomOutlineTurn, OutlineItem } from "./types";
 import { compareDocumentOrder, cssEscape, headingLevel, normalizeLabel } from "./utils";
 
-function visibleConversationRoot(): HTMLElement | null {
+export function visibleConversationRoot(): HTMLElement | null {
   // ChatGPT keeps hidden previous conversations mounted during SPA navigation.
   // Collection and observation must resolve the same currently visible root.
   for (const selector of ["#thread", "main"]) {
@@ -396,27 +396,24 @@ export function collectDomOutlineItems(): OutlineItem[] {
     .filter((item) => item.element && isVisible(item.element));
 }
 
-function findMessageElement(messageId: string): HTMLElement | null {
+function findMessageElement(root: HTMLElement, messageId: string): HTMLElement | null {
   const escaped = cssEscape(messageId);
-  const message = document.querySelector<HTMLElement>(`[data-chatgpt-selection-message-id="${escaped}"]`) ??
-    document.querySelector<HTMLElement>(`[data-message-id="${escaped}"]`);
-  if (message) {
-    return message;
-  }
-
-  const unit = document.querySelector<HTMLElement>(`[data-chatgpt-search-message-ids~="${escaped}"]`);
-  if (unit && messageIdFromElement(unit) === messageId) return unit;
-
-  return document.querySelector<HTMLElement>(`[data-turn-id="${escaped}"]`) ??
-    document.querySelector<HTMLElement>(`[data-turn-key="${escaped}"]`);
+  const visibleMatch = (selector: string) => Array.from(root.querySelectorAll<HTMLElement>(selector)).find(isVisible);
+  return visibleMatch(`[data-chatgpt-selection-message-id="${escaped}"]`) ??
+    visibleMatch(`[data-message-id="${escaped}"]`) ??
+    Array.from(root.querySelectorAll<HTMLElement>(`[data-chatgpt-search-message-ids~="${escaped}"]`))
+      .find((unit) => isVisible(unit) && messageIdFromElement(unit) === messageId) ??
+    visibleMatch(`[data-turn-id="${escaped}"]`) ??
+    visibleMatch(`[data-turn-key="${escaped}"]`) ??
+    null;
 }
 
 // Navigation-only fallback: never assign an aggregate unit to a tree message.
-function aggregateHeadingElement(item: OutlineItem): HTMLElement | null {
+function aggregateHeadingElement(root: HTMLElement, item: OutlineItem): HTMLElement | null {
   if (item.kind !== "heading" || !item.messageId || item.headingIndex === null || item.source !== "api") return null;
-  const units = Array.from(document.querySelectorAll<HTMLElement>(
+  const units = Array.from(root.querySelectorAll<HTMLElement>(
     `[data-chatgpt-search-message-ids~="${cssEscape(item.messageId)}"]`
-  ));
+  )).filter(isVisible);
   if (units.length !== 1) return null;
   const unit = units[0];
   if (!unit.getAttribute("data-chatgpt-search-unit-key")?.endsWith(":assistant")) return null;
@@ -435,13 +432,19 @@ function aggregateHeadingElement(item: OutlineItem): HTMLElement | null {
 }
 
 export function exactOutlineElement(item: OutlineItem): HTMLElement | null {
+  if (!item.messageId && !item.element) return null;
+  const root = visibleConversationRoot();
+  if (!root) return null;
+
   if (!item.messageId) {
-    return visibleConnectedElement(item.element);
+    return visibleConnectedElement(root, item.element);
   }
 
-  const message = findMessageElement(item.messageId);
+  const message = findMessageElement(root, item.messageId);
   if (!message) {
-    return aggregateHeadingElement(item) ?? visibleConnectedElement(item.element);
+    return item.kind === "heading"
+      ? aggregateHeadingElement(root, item) ?? visibleConnectedHeading(root, item)
+      : visibleConnectedElement(root, item.element);
   }
 
   const turn = message.closest<HTMLElement>("[data-turn-id]") ?? message;
@@ -451,17 +454,17 @@ export function exactOutlineElement(item: OutlineItem): HTMLElement | null {
 
   const headings = answerHeadings(message);
 
-  return headings[item.headingIndex] ?? visibleConnectedHeading(item);
+  return headings[item.headingIndex] ?? aggregateHeadingElement(root, item) ?? visibleConnectedHeading(root, item);
 }
 
-function bindOutlineItem(item: OutlineItem): OutlineItem {
+function bindOutlineItem(root: HTMLElement, item: OutlineItem): OutlineItem {
   if (!item.messageId) {
-    return { ...item, element: visibleConnectedElement(item.element) };
+    return { ...item, element: visibleConnectedElement(root, item.element) };
   }
 
-  const message = findMessageElement(item.messageId);
+  const message = findMessageElement(root, item.messageId);
   if (!message) {
-    return { ...item, element: aggregateHeadingElement(item) ?? visibleConnectedElement(item.element) };
+    return { ...item, element: aggregateHeadingElement(root, item) ?? visibleConnectedElement(root, item.element) };
   }
 
   const turn = message.closest<HTMLElement>("[data-turn-id]") ?? message;
@@ -469,14 +472,14 @@ function bindOutlineItem(item: OutlineItem): OutlineItem {
 
   if (item.headingIndex !== null) {
     const headings = answerHeadings(message);
-    element = headings[item.headingIndex] ?? visibleConnectedHeading(item) ?? turn;
+    element = headings[item.headingIndex] ?? aggregateHeadingElement(root, item) ?? visibleConnectedHeading(root, item) ?? turn;
   }
 
   return { ...item, element };
 }
 
-function domHeadingItemsForMessage(messageId: string, apiItems: OutlineItem[]): OutlineItem[] | null {
-  const message = findMessageElement(messageId);
+function domHeadingItemsForMessage(root: HTMLElement, messageId: string, apiItems: OutlineItem[]): OutlineItem[] | null {
+  const message = findMessageElement(root, messageId);
   if (!message) {
     return null;
   }
@@ -524,13 +527,17 @@ function domHeadingItemsForMessage(messageId: string, apiItems: OutlineItem[]): 
 }
 
 export function bindOutlineItems(items: OutlineItem[]): OutlineItem[] {
+  if (items.length === 0) return items;
+  const root = visibleConversationRoot();
+  if (!root) return items.map((item) => ({ ...item, element: null }));
+
   const boundItems: OutlineItem[] = [];
   let index = 0;
 
   while (index < items.length) {
     const item = items[index];
     if (!item.messageId || item.kind !== "heading") {
-      boundItems.push(bindOutlineItem(item));
+      boundItems.push(bindOutlineItem(root, item));
       index += 1;
       continue;
     }
@@ -543,8 +550,8 @@ export function bindOutlineItems(items: OutlineItem[]): OutlineItem[] {
       index += 1;
     }
 
-    const domHeadingItems = domHeadingItemsForMessage(messageId, messageItems);
-    boundItems.push(...(domHeadingItems ?? messageItems.map(bindOutlineItem)));
+    const domHeadingItems = domHeadingItemsForMessage(root, messageId, messageItems);
+    boundItems.push(...(domHeadingItems ?? messageItems.map((item) => bindOutlineItem(root, item))));
   }
 
   return boundItems;
@@ -554,12 +561,12 @@ export function connectedElement(element: HTMLElement | null | undefined): HTMLE
   return element?.isConnected ? element : null;
 }
 
-function visibleConnectedElement(element: HTMLElement | null | undefined): HTMLElement | null {
+function visibleConnectedElement(root: HTMLElement, element: HTMLElement | null | undefined): HTMLElement | null {
   const liveElement = connectedElement(element);
-  return liveElement && isVisible(liveElement) ? liveElement : null;
+  return liveElement && root.contains(liveElement) && isVisible(liveElement) ? liveElement : null;
 }
 
-function visibleConnectedHeading(item: OutlineItem): HTMLElement | null {
-  const liveElement = visibleConnectedElement(item.element);
+function visibleConnectedHeading(root: HTMLElement, item: OutlineItem): HTMLElement | null {
+  const liveElement = visibleConnectedElement(root, item.element);
   return liveElement?.matches(answerHeadingSelector) ? liveElement : null;
 }

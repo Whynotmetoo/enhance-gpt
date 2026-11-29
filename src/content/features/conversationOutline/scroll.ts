@@ -7,7 +7,7 @@ import {
   pendingScrollMinStep,
   pendingScrollStepRatio
 } from "./constants";
-import { connectedElement, exactOutlineElement } from "./domOutline";
+import { connectedElement, exactOutlineElement, visibleConversationRoot } from "./domOutline";
 import { nativePromptButtonForOutlineItem } from "./nativeToc";
 import { cssEscape } from "./utils";
 import type { OutlineItem, PendingScroll } from "./types";
@@ -29,6 +29,7 @@ type ResolvedOutlineTarget =
 
 const outlineTargetRemountTimeoutMs = 1_500;
 const outlineTargetRemountPollMs = 60;
+const timelineScrollSelector = "[data-app-action-timeline-scroll]";
 const smoothScrollAnimations = new WeakMap<HTMLElement, number>();
 
 function mountedAnchors(items: OutlineItem[]): MountedOutlineAnchor[] {
@@ -55,7 +56,7 @@ function currentMountedAnchor(items: OutlineItem[], fallbackIndex: number): Moun
     return anchors.sort((a, b) => distanceToViewportAnchor(a.element) - distanceToViewportAnchor(b.element))[0];
   }
 
-  const root = document.querySelector<HTMLElement>("#thread") ?? document.querySelector<HTMLElement>("main");
+  const root = visibleConversationRoot();
   return root ? { element: root, index: fallbackIndex } : null;
 }
 
@@ -125,6 +126,12 @@ function stopSmoothScroll(container: HTMLElement): void {
 function scrollContainerTo(container: HTMLElement, top: number, behavior: ScrollBehavior): void {
   stopSmoothScroll(container);
 
+  const direction = Math.sign(top - container.scrollTop);
+  if (direction && container.matches(timelineScrollSelector)) {
+    // The virtualized timeline uses wheel direction when choosing what to keep in view.
+    container.dispatchEvent(new WheelEvent("wheel", { deltaY: direction, bubbles: true, cancelable: true }));
+  }
+
   if (behavior !== "smooth") {
     container.scrollTo({ top, behavior });
     return;
@@ -169,7 +176,7 @@ export function targetTurnShell(items: OutlineItem[], index: number): HTMLElemen
     const item = items[cursor];
     if (item.kind !== "user") continue;
     return item.messageId
-      ? document.querySelector<HTMLElement>(`[data-turn-key="${cssEscape(item.messageId)}"]`)
+      ? visibleConversationRoot()?.querySelector<HTMLElement>(`[data-turn-key="${cssEscape(item.messageId)}"]`) ?? null
       : null;
   }
   return null;
@@ -226,6 +233,11 @@ export async function resolveOutlineItemTarget(
     return null;
   }
 
+  const exactElement = exactOutlineElement(item);
+  if (exactElement) {
+    return { element: exactElement, exact: true };
+  }
+
   const nativePromptButton = nativePromptButtonForOutlineItem(items, index);
   if (nativePromptButton && !nativePromptButton.disabled) {
     nativePromptButton.click();
@@ -238,11 +250,6 @@ export async function resolveOutlineItemTarget(
     if (remounted) {
       return { element: remounted, exact: true };
     }
-  }
-
-  const exactElement = exactOutlineElement(item);
-  if (exactElement) {
-    return { element: exactElement, exact: true };
   }
 
   const targetContainer = targetTurnShell(items, index) ?? targetContainerElement(item);
@@ -311,6 +318,15 @@ export function scrollToOutlineItem(items: OutlineItem[], index: number, behavio
   if (targetContainer) {
     scrollElementIntoView(targetContainer, behavior);
     return false;
+  }
+
+  if (item?.kind === "user" && item.source === "api" && !items.slice(index + 1).some((entry) => entry.kind === "user")) {
+    const timeline = visibleConversationRoot()?.querySelector<HTMLElement>(timelineScrollSelector);
+    if (timeline) {
+      // Mount the latest turn at the end before trying to align its prompt.
+      scrollContainerTo(timeline, clampScrollTop(timeline, timeline.scrollHeight), "auto");
+      return false;
+    }
   }
 
   const anchor = currentMountedAnchor(items, index) ?? parentSectionAnchor(items, index);

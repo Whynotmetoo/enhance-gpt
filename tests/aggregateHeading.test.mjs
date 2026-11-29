@@ -16,15 +16,17 @@ test("aggregate navigation requires unique full text, body and unit without chan
   });
   let headings = [makeHeading("本轮岗位筛选")];
   const unit = {
+    getBoundingClientRect: () => ({ width: 100, height: 120 }),
     getAttribute: name => name === "data-chatgpt-search-message-ids" ? "tool tool final" :
       name === "data-chatgpt-search-unit-key" ? "turn:assistant" : null,
     querySelectorAll: selector => selector.includes("h1") ? headings : Array(count).fill(body)
   };
   units = [unit];
-  globalThis.document = {
-    querySelector: selector => selector === '[data-chatgpt-search-message-ids~="final"]' ? unit : null,
+  const root = {
+    getBoundingClientRect: () => ({ width: 100, height: 240 }),
     querySelectorAll: selector => selector === '[data-chatgpt-search-message-ids~="final"]' ? units : []
   };
+  globalThis.document = { querySelectorAll: selector => selector === "main" ? [root] : [] };
   globalThis.getComputedStyle = () => ({ visibility: "visible", display: "block" });
   globalThis.Node = { DOCUMENT_POSITION_PRECEDING: 2 };
   const item = { id: "heading", kind: "heading", source: "api", messageId: "final", headingIndex: 0, label: "本轮岗位筛选", element: null };

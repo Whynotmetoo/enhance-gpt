@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { clampScrollTop } from "../src/content/features/conversationOutline/scroll.ts";
+import { clampScrollTop, scrollResolvedOutlineTarget, scrollToOutlineItem } from "../src/content/features/conversationOutline/scroll.ts";
 
 test("clamps normal and reverse-flex scroll coordinates without losing negative offsets", () => {
   const saved = globalThis.window;
@@ -21,6 +21,87 @@ test("clamps normal and reverse-flex scroll coordinates without losing negative 
   }
 });
 
+test("signals the direction of outline navigation before moving the ChatGPT timeline", () => {
+  const saved = { document: globalThis.document, window: globalThis.window, WheelEvent: globalThis.WheelEvent };
+  const calls = [];
+  let isTimeline = true;
+  let top = -200;
+  const scroller = {
+    scrollTop: 900,
+    scrollHeight: 2000,
+    clientHeight: 500,
+    getBoundingClientRect: () => ({ top: 0 }),
+    matches: (selector) => isTimeline && selector === "[data-app-action-timeline-scroll]",
+    dispatchEvent: (event) => calls.push([event.type, event.deltaY, event.bubbles]),
+    scrollTo: (options) => calls.push(options.top)
+  };
+  const target = { parentElement: scroller, getBoundingClientRect: () => ({ top }) };
+  globalThis.document = {};
+  globalThis.window = { getComputedStyle: () => ({ overflowY: "auto", flexDirection: "column" }) };
+  globalThis.WheelEvent = class {
+    constructor(type, options) { Object.assign(this, { type }, options); }
+  };
+
+  try {
+    scrollResolvedOutlineTarget(target, "auto");
+    assert.deepEqual(calls, [["wheel", -1, true], 610]);
+    calls.length = 0;
+    top = 300;
+    scrollResolvedOutlineTarget(target, "auto");
+    assert.deepEqual(calls, [["wheel", 1, true], 1110]);
+    calls.length = 0;
+    top = -200;
+    isTimeline = false;
+    scrollResolvedOutlineTarget(target, "auto");
+    assert.deepEqual(calls, [610]);
+  } finally {
+    Object.assign(globalThis, saved);
+  }
+});
+
+test("mounts the last API prompt by seeking the ChatGPT timeline end", () => {
+  const saved = { document: globalThis.document, window: globalThis.window, WheelEvent: globalThis.WheelEvent, getComputedStyle: globalThis.getComputedStyle };
+  const calls = [];
+  const scroller = {
+    scrollTop: 200,
+    scrollHeight: 30000,
+    clientHeight: 500,
+    matches: (selector) => selector === "[data-app-action-timeline-scroll]",
+    dispatchEvent: () => {},
+    scrollTo: (options) => calls.push(options)
+  };
+  const visibleRoot = {
+    getBoundingClientRect: () => ({ width: 800, height: 500 }),
+    querySelector: (selector) => scroller.matches(selector) ? scroller : null,
+    querySelectorAll: () => []
+  };
+  const anchor = { isConnected: true, parentElement: scroller, getBoundingClientRect: () => ({ top: 150, bottom: 190 }) };
+  const items = [
+    { kind: "user", messageId: "first", headingIndex: null, element: anchor, source: "api" },
+    { kind: "user", messageId: "middle", headingIndex: null, element: null, source: "api", level: 1 },
+    { kind: "user", messageId: "last", headingIndex: null, element: null, source: "api", level: 1 },
+    { kind: "heading", messageId: "answer", headingIndex: 0, element: null, source: "api", level: 2 }
+  ];
+  globalThis.document = { querySelectorAll: (selector) => selector === "main" ? [visibleRoot] : [] };
+  globalThis.getComputedStyle = () => ({ display: "block", visibility: "visible" });
+  globalThis.window = { innerHeight: 500, getComputedStyle: () => ({ overflowY: "auto", flexDirection: "column" }) };
+  globalThis.WheelEvent = class {};
+
+  try {
+    assert.equal(scrollToOutlineItem(items, 2, "auto"), false);
+    assert.deepEqual(calls, [{ top: 29500, behavior: "auto" }]);
+    calls.length = 0;
+    scrollToOutlineItem(items, 1, "auto");
+    assert.ok(calls[0].top < 29500, "an earlier prompt uses the ordinary search");
+    calls.length = 0;
+    items[2].source = "dom";
+    scrollToOutlineItem(items, 2, "auto");
+    assert.ok(calls[0].top < 29500, "a DOM-only slice cannot use the timeline end");
+  } finally {
+    Object.assign(globalThis, saved);
+  }
+});
+
 test("resolves explicit rendered message ids and excludes role labels from headings", async () => {
   const { exactOutlineElement } = await import("../src/content/features/conversationOutline/domOutline.ts");
   const savedDocument = globalThis.document;
@@ -33,17 +114,18 @@ test("resolves explicit rendered message ids and excludes role labels from headi
   const message = {
     hasAttribute: name => name === "data-chatgpt-search-message-ids",
     closest: () => null,
+    getBoundingClientRect: () => ({ width: 100, height: 24 }),
     querySelectorAll: selector => {
       assert.ok(selector.includes('[data-markdown-text-style="assistant-message"] :is('));
       assert.ok(selector.includes(".markdown :is("));
       return [roleLabel, heading];
     }
   };
-  globalThis.document = {
-    querySelector(selector) {
-      return selector === '[data-chatgpt-selection-message-id="message-1"]' ? message : null;
-    }
+  const root = {
+    getBoundingClientRect: () => ({ width: 100, height: 240 }),
+    querySelectorAll: selector => selector === '[data-chatgpt-selection-message-id="message-1"]' ? [message] : []
   };
+  globalThis.document = { querySelectorAll: selector => selector === "main" ? [root] : [] };
   globalThis.getComputedStyle = () => ({ visibility: "visible", display: "block" });
   try {
     assert.equal(exactOutlineElement({ messageId: "message-1", headingIndex: null }), message);
@@ -56,15 +138,20 @@ test("resolves explicit rendered message ids and excludes role labels from headi
 
 test("targets the preceding user turn shell for an unmounted answer heading", async () => {
   const { targetTurnShell } = await import("../src/content/features/conversationOutline/scroll.ts");
-  const saved = globalThis.document;
+  const saved = { document: globalThis.document, getComputedStyle: globalThis.getComputedStyle };
   const shell = {};
-  globalThis.document = { querySelector: selector => selector === '[data-turn-key="user-2"]' ? shell : null };
+  const root = {
+    getBoundingClientRect: () => ({ width: 100, height: 240 }),
+    querySelector: selector => selector === '[data-turn-key="user-2"]' ? shell : null
+  };
+  globalThis.document = { querySelectorAll: selector => selector === "main" ? [root] : [] };
+  globalThis.getComputedStyle = () => ({ visibility: "visible", display: "block" });
   try {
     const items = [{ kind: "user", messageId: "user-1" }, { kind: "user", messageId: "user-2" }, { kind: "heading", messageId: "answer-2" }];
     assert.equal(targetTurnShell(items, 2), shell);
     assert.equal(targetTurnShell(items, 1), shell);
     assert.equal(targetTurnShell(items, 0), null);
-  } finally { globalThis.document = saved; }
+  } finally { Object.assign(globalThis, saved); }
 });
 
 test("tracks elapsed stall time and renews the grace period for progress or loading", async () => {
@@ -109,7 +196,7 @@ test("busy transcripts still scroll toward unmounted targets and respect the dea
     isConnected: true, parentElement: container,
     getBoundingClientRect: () => ({ top: 0, bottom: 100 })
   };
-  globalThis.document = { querySelector: () => null, scrollingElement: container };
+  globalThis.document = { querySelectorAll: () => [], scrollingElement: container };
   globalThis.window = {
     innerHeight: 500,
     getComputedStyle: () => ({ overflowY: "auto", flexDirection: "column" })

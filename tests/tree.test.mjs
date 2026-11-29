@@ -71,3 +71,25 @@ test("partial DOM headings cannot remove complete API headings", () => {
   assert.deepEqual(activePathItems(merged).map(item => item.id), headings.map(item => item.id));
   assert.ok(activePathItems(merged).every(item => item.source === "api"));
 });
+
+test("a sparse mounted slice cannot skip known intermediate outline entries", () => {
+  const entries = [
+    node("user-1", { role: "user", children: ["answer-1"] }),
+    node("answer-1", { parentId: "user-1", children: ["user-2"] }),
+    node("user-2", { parentId: "answer-1", role: "user", children: ["answer-2"] }),
+    node("answer-2", { parentId: "user-2" })
+  ];
+  const original = {
+    activeNodeId: "answer-2",
+    conversationId: "conversation-1",
+    nodes: new Map(entries.map((entry) => [entry.id, entry])),
+    rootIds: ["user-1"]
+  };
+
+  const merged = mergeDomOutlineTurns(original, [
+    turn("user-1", { role: "user" }),
+    turn("answer-2", { parentId: "user-1" })
+  ]);
+
+  assert.deepEqual(activePathItems(merged).map((item) => item.id), entries.map((entry) => entry.id));
+});
