@@ -1,6 +1,6 @@
 export const EXTENSION_NAMESPACE = "enhance-gpt";
 
-export const ARCHIVED_CHATS_SETTINGS_HASH = "#settings/DataControls/ArchivedChats";
+export const ARCHIVED_CHATS_SETTINGS_PATH = "/settings/archived-chats";
 
 export const CHATGPT_HOSTS = ["chatgpt.com", "chat.openai.com"] as const;
 
