@@ -3,7 +3,7 @@ import { forwardRef, useEffect, useId, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import * as Tooltip from "@radix-ui/react-tooltip";
 import { t } from "../../shared/i18n";
-import { ARCHIVED_CHATS_SETTINGS_HASH, SUPPORT_EXTENSION_URL } from "../../shared/constants";
+import { ARCHIVED_CHATS_SETTINGS_PATH, SUPPORT_EXTENSION_URL } from "../../shared/constants";
 import { AlertModal } from "../components/AlertModal";
 import {
   ChatGptArchiveIcon,
@@ -885,13 +885,9 @@ export function ConversationBulkManager(): ReactElement | null {
             </button>
             <a
               className="ecg-bulk-menu-item"
-              href={ARCHIVED_CHATS_SETTINGS_HASH}
+              href={ARCHIVED_CHATS_SETTINGS_PATH}
               role="menuitem"
-              onClick={(event) => {
-                event.preventDefault();
-                setIsArchiveMenuOpen(false);
-                window.location.hash = ARCHIVED_CHATS_SETTINGS_HASH;
-              }}
+              onClick={() => setIsArchiveMenuOpen(false)}
             >
               <ChatGptDataControlsIcon />
               <span className="ecg-bulk-menu-item-label">{t("bulk_menu_manage_archived")}</span>
