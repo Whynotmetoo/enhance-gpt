@@ -9,7 +9,7 @@ import {
 import type { DomOutlineTurn, OutlineItem } from "./types";
 import { compareDocumentOrder, cssEscape, headingLevel, normalizeLabel } from "./utils";
 
-function visibleConversationRoot(): HTMLElement | null {
+export function visibleConversationRoot(): HTMLElement | null {
   // ChatGPT keeps hidden previous conversations mounted during SPA navigation.
   // Collection and observation must resolve the same currently visible root.
   for (const selector of ["#thread", "main"]) {

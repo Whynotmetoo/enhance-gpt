@@ -4,9 +4,10 @@ import {
   subscribeConversationActivity,
   type ConversationActivity
 } from "../../lib/chatGptApiBridge";
-import { debounce } from "../../lib/dom";
+import { debounce, findPromptComposerForm, isVisible } from "../../lib/dom";
 import { locationChangeSource } from "./constants";
-import { conversationIdFromLocation, conversationIdFromUrl } from "./domOutline";
+import { conversationIdFromLocation, conversationIdFromUrl, visibleConversationRoot } from "./domOutline";
+import { outlineWidthForContent } from "./rendering";
 import type { ConversationLocation } from "./types";
 import { isRecord } from "./utils";
 
@@ -54,11 +55,30 @@ function hasRightSidePanel(): boolean {
   );
 }
 
-export function useRightSidePanel(): boolean {
-  const [isOpen, setIsOpen] = useState(() => hasRightSidePanel());
+export function useOutlineWidth(): number {
+  const [width, setWidth] = useState(0);
 
   useEffect(() => {
-    const update = () => setIsOpen(hasRightSidePanel());
+    let observedRoot: HTMLElement | null = null;
+    let observedContent: HTMLElement | null = null;
+
+    const update = () => {
+      const root = visibleConversationRoot();
+      const transcript = Array.from(root?.querySelectorAll<HTMLElement>("[data-rail-chat-transcript]") ?? []).find(isVisible);
+      const content = transcript ?? findPromptComposerForm();
+      if (root !== observedRoot || content !== observedContent) {
+        resizeObserver.disconnect();
+        if (root) resizeObserver.observe(root);
+        if (content && content !== root) resizeObserver.observe(content);
+        observedRoot = root;
+        observedContent = content;
+      }
+
+      setWidth(content && isVisible(content) && !hasRightSidePanel()
+        ? outlineWidthForContent(document.documentElement.clientWidth, content.getBoundingClientRect().right)
+        : 0);
+    };
+    const resizeObserver = new ResizeObserver(update);
     const scheduleUpdate = debounce(update, 100);
     const observer = new MutationObserver(scheduleUpdate);
 
@@ -67,12 +87,14 @@ export function useRightSidePanel(): boolean {
     window.addEventListener("resize", scheduleUpdate);
 
     return () => {
+      scheduleUpdate.cancel();
+      resizeObserver.disconnect();
       observer.disconnect();
       window.removeEventListener("resize", scheduleUpdate);
     };
   }, []);
 
-  return isOpen;
+  return width;
 }
 
 export function useConversationLocation(): ConversationLocation {

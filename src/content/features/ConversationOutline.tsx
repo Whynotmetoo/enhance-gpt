@@ -7,7 +7,7 @@ import {
   waitForFreshConversationOutlineTree
 } from "./conversationOutline/apiOutline";
 import { correctActiveBranchFromDom } from "./conversationOutline/activeBranch";
-import { pendingScrollDelayMs } from "./conversationOutline/constants";
+import { outlineRightInset, pendingScrollDelayMs } from "./conversationOutline/constants";
 import {
   bindOutlineItems,
   collectDomOutlineTurns,
@@ -19,7 +19,7 @@ import {
   useConversationLocation,
   useConversationStateActivity,
   useNewConversationStateActivity,
-  useRightSidePanel
+  useOutlineWidth
 } from "./conversationOutline/hooks";
 import { visibleActiveItemId, visibleOutlineItems } from "./conversationOutline/rendering";
 import {
@@ -89,7 +89,7 @@ export function ConversationOutline(): ReactElement | null {
   const [cachedOutlineConversationId, setCachedOutlineConversationId] = useState<string | null>(null);
   const [freshApiTreeRevision, setFreshApiTreeRevision] = useState(0);
   const navigationRequestId = useRef(0);
-  const isRightSidePanelOpen = useRightSidePanel();
+  const outlineWidth = useOutlineWidth();
   const hasConversationStateActivity = useConversationStateActivity(conversationId, conversationLocation.changedAt);
   const hasNewConversationStateActivity = useNewConversationStateActivity(conversationId, conversationLocation.changedAt);
   const shouldUseImmediateDomFallback =
@@ -451,12 +451,12 @@ export function ConversationOutline(): ReactElement | null {
     );
   };
 
-  if (!conversationId || source.conversationId !== conversationId || items.length === 0 || isRightSidePanelOpen) {
+  if (!conversationId || source.conversationId !== conversationId || items.length === 0 || outlineWidth === 0) {
     return null;
   }
 
   return (
-    <nav aria-label={t("outline_aria")} className="ecg-outline">
+    <nav aria-label={t("outline_aria")} className="ecg-outline" style={{ right: outlineRightInset, width: outlineWidth }}>
       {renderedItems.map((item) => {
         const isExpanded = expandedIds.has(item.id);
 
