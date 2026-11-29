@@ -101,6 +101,17 @@ export function treeHasOutlineItems(tree: OutlineTree | null): boolean {
   return tree ? Array.from(tree.nodes.values()).some((node) => node.outlineItems.length > 0) : false;
 }
 
+export function isOnOutlinePath(nodes: ReadonlyMap<string, OutlineTreeNode>, nodeId: string | null, ancestorId: string): boolean {
+  const seen = new Set<string>();
+  let current = nodeId;
+  while (current && !seen.has(current)) {
+    if (current === ancestorId) return true;
+    seen.add(current);
+    current = nodes.get(current)?.parentId ?? null;
+  }
+  return false;
+}
+
 function activePathNodeIds(tree: OutlineTree): string[] {
   if (!tree.activeNodeId || !tree.nodes.has(tree.activeNodeId)) {
     return [];
@@ -267,10 +278,13 @@ export function mergeDomOutlineTurns(
 
   pathTurns.forEach((turn, turnIndex) => {
     const existing = nodes.get(turn.id);
-    const preserveVirtualizedPrefixParent =
-      turnIndex === 0 && turn.parentId === null && existing !== undefined && existing.parentId !== null;
+    // Adjacent mounted turns may be separated by unmounted history.
+    const preserveVirtualizedParent = existing?.parentId && (
+      (turnIndex === 0 && turn.parentId === null) ||
+      (turn.parentId && turn.parentId !== existing.parentId && isOnOutlinePath(tree.nodes, existing.parentId, turn.parentId))
+    );
     const parentId =
-      existing && (preserveExistingStructure || preserveVirtualizedPrefixParent)
+      existing && (preserveExistingStructure || preserveVirtualizedParent)
         ? existing.parentId
         : turn.parentId === undefined
           ? (existing?.parentId ?? previousTurnId)

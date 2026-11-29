@@ -1,3 +1,4 @@
+import { isOnOutlinePath } from "./tree";
 import type { DomOutlineTurn, OutlineTree, OutlineTreeNode } from "./types";
 
 export type ActiveBranchMode = "api" | "dom";
@@ -63,7 +64,7 @@ function lastTurnIndex(pathTurns: DomOutlineTurn[], matches: (turn: DomOutlineTu
   return -1;
 }
 
-function activeApiDomTurnId(tree: OutlineTree, pathTurns: DomOutlineTurn[]): string {
+function activeApiDomTurnId(tree: OutlineTree, pathTurns: DomOutlineTurn[]): string | null {
   const mountedAssistantIndex = lastTurnIndex(
     pathTurns,
     (turn) => turn.role === "assistant" && turn.hasMountedMessage === true && tree.nodes.has(turn.id)
@@ -82,7 +83,7 @@ function activeApiDomTurnId(tree: OutlineTree, pathTurns: DomOutlineTurn[]): str
     return pathTurns[mountedAssistantIndex].id;
   }
 
-  return activeDomTurnId(pathTurns);
+  return tree.activeNodeId;
 }
 
 function remappedParentId(
@@ -185,14 +186,7 @@ export function resolveActiveBranchNodeId(
 
   const candidate = mode === "api" ? activeApiDomTurnId(tree, pathTurns) : activeDomTurnId(pathTurns);
   // A mounted ancestor is a viewport slice, not evidence of a branch change.
-  const seen = new Set<string>();
-  let current = tree.activeNodeId;
-  while (current && !seen.has(current)) {
-    if (current === candidate) return tree.activeNodeId;
-    seen.add(current);
-    current = tree.nodes.get(current)?.parentId ?? null;
-  }
-  return candidate;
+  return candidate && isOnOutlinePath(tree.nodes, tree.activeNodeId, candidate) ? tree.activeNodeId : candidate;
 }
 
 export function correctActiveBranchFromDom(

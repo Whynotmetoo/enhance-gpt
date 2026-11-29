@@ -224,3 +224,13 @@ test("scrolling to a mounted ancestor never truncates the active path", () => {
     assert.equal(correctActiveBranchFromDom(original, [turn("answer-1", { hasMountedMessage: true })], mode), original);
   }
 });
+
+test("unidentified assistant shells cannot replace the active API branch", () => {
+  const original = tree([node("answer-1", { domTurnId: "turn-1" })], "answer-1");
+  const turns = [
+    turn("turn-1", { domTurnId: "turn-1" }),
+    turn("unknown-shell", { domTurnId: "unknown-shell", parentId: "turn-1" })
+  ];
+
+  assert.equal(correctActiveBranchFromDom(original, turns, "api"), original);
+});
