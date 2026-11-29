@@ -39,6 +39,7 @@
   "prompt_validation_title_required": { "message": "请填写标题" },
   "prompt_validation_body_required": { "message": "请填写提示词内容" },
   "prompt_confirm_discard": { "message": "舍弃未保存的修改？" },
+  "prompt_action_add": { "message": "新增提示词" },
   "prompt_action_edit": { "message": "编辑" },
   "prompt_action_delete": { "message": "删除" },
   "prompt_editor_title_label": { "message": "标题" },

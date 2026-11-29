@@ -29,32 +29,34 @@ export function PromptEditor({
 
   return (
     <div className="ecg-prompt-editor">
-      <div className="ecg-prompt-field">
-        <label htmlFor={titleId}>{t("prompt_editor_title_label")}</label>
-        <input
-          aria-invalid={Boolean(titleError)}
-          className="ecg-prompt-input"
-          id={titleId}
-          maxLength={120}
-          placeholder={t("prompt_editor_title_placeholder")}
-          ref={titleInputRef}
-          value={draft.title}
-          onChange={(event) => onChange({ ...draft, title: event.target.value })}
-        />
-        {titleError ? <span className="ecg-prompt-error">{titleError}</span> : null}
-      </div>
-      <div className="ecg-prompt-field">
-        <label htmlFor={bodyId}>{t("prompt_editor_body_label")}</label>
-        <textarea
-          aria-invalid={Boolean(bodyError)}
-          className="ecg-prompt-textarea"
-          id={bodyId}
-          placeholder={t("prompt_editor_body_placeholder")}
-          rows={6}
-          value={draft.body}
-          onChange={(event) => onChange({ ...draft, body: event.target.value })}
-        />
-        {bodyError ? <span className="ecg-prompt-error">{bodyError}</span> : null}
+      <div className="ecg-prompt-editor-fields">
+        <div className="ecg-prompt-field">
+          <label htmlFor={titleId}>{t("prompt_editor_title_label")}</label>
+          <input
+            aria-invalid={Boolean(titleError)}
+            className="ecg-prompt-input"
+            id={titleId}
+            maxLength={120}
+            placeholder={t("prompt_editor_title_placeholder")}
+            ref={titleInputRef}
+            value={draft.title}
+            onChange={(event) => onChange({ ...draft, title: event.target.value })}
+          />
+          {titleError ? <span className="ecg-prompt-error">{titleError}</span> : null}
+        </div>
+        <div className="ecg-prompt-field">
+          <label htmlFor={bodyId}>{t("prompt_editor_body_label")}</label>
+          <textarea
+            aria-invalid={Boolean(bodyError)}
+            className="ecg-prompt-textarea"
+            id={bodyId}
+            placeholder={t("prompt_editor_body_placeholder")}
+            rows={6}
+            value={draft.body}
+            onChange={(event) => onChange({ ...draft, body: event.target.value })}
+          />
+          {bodyError ? <span className="ecg-prompt-error">{bodyError}</span> : null}
+        </div>
       </div>
       <div className="ecg-prompt-editor-actions">
         <button className="ecg-prompt-secondary" type="button" onClick={onCancel}>

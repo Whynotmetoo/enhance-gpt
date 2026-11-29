@@ -39,6 +39,7 @@
   "prompt_validation_title_required": { "message": "El título es obligatorio" },
   "prompt_validation_body_required": { "message": "El prompt es obligatorio" },
   "prompt_confirm_discard": { "message": "¿Descartar los cambios no guardados en el prompt?" },
+  "prompt_action_add": { "message": "Añadir prompt" },
   "prompt_action_edit": { "message": "Editar" },
   "prompt_action_delete": { "message": "Eliminar" },
   "prompt_editor_title_label": { "message": "Título" },

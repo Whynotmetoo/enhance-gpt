@@ -39,6 +39,7 @@
   "prompt_validation_title_required": { "message": "Title is required" },
   "prompt_validation_body_required": { "message": "Prompt is required" },
   "prompt_confirm_discard": { "message": "Discard unsaved prompt changes?" },
+  "prompt_action_add": { "message": "Add prompt" },
   "prompt_action_edit": { "message": "Edit" },
   "prompt_action_delete": { "message": "Delete" },
   "prompt_editor_title_label": { "message": "Title" },

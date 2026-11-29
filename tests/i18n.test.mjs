@@ -40,6 +40,7 @@ test("stops calling chrome.i18n after the extension context is invalidated", () 
   try {
     assert.equal(t("outline_collapse_aria", ["Details"]), "Collapse Details");
     assert.equal(t("outline_expand_aria", ["Details"]), "Expand Details");
+    assert.equal(t("prompt_action_add"), "Add prompt");
     assert.equal(calls, 1);
     assert.equal(warnings, 0);
   } finally {
