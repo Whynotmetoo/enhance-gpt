@@ -1052,6 +1052,8 @@ body.light,
 }
 
 .ecg-prompt-panel {
+  --ecg-prompt-panel-height: min(560px, max(0px, calc(var(--ecg-prompt-panel-space, 100vh) - 16px)));
+  --ecg-prompt-panel-padding: 6px;
   background: var(--main-surface-primary, var(--ecg-surface-strong));
   border: 0;
   border-radius: 16px;
@@ -1062,9 +1064,9 @@ body.light,
   flex-direction: column;
   font-size: 14px;
   line-height: 20px;
-  max-height: min(560px, max(0px, calc(var(--ecg-prompt-panel-space, 100vh) - 16px)));
+  max-height: var(--ecg-prompt-panel-height);
   overflow: hidden;
-  padding: 6px 0;
+  padding: var(--ecg-prompt-panel-padding) 0;
   pointer-events: auto;
   position: relative;
   user-select: none;
@@ -1211,7 +1213,8 @@ body.light,
   display: flex;
   flex-direction: column;
   gap: 14px;
-  min-height: 0;
+  /* Let the saved list shrink before the fields and action row lose their space. */
+  min-height: min(160px, max(0px, calc(var(--ecg-prompt-panel-height) - 2 * var(--ecg-prompt-panel-padding))));
   padding: 16px;
   width: 100%;
 }
