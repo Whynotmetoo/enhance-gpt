@@ -411,18 +411,6 @@ export function PromptManager(): ReactElement | null {
               {hasPrompts ? (
                 prompts.map((prompt, index) => (
                   <div className="ecg-prompt-list-entry" key={prompt.id}>
-                    {editorMode?.kind === "edit" && editorMode.promptId === prompt.id ? (
-                      <PromptEditor
-                        bodyError={bodyError}
-                        draft={draft}
-                        mode={editorMode}
-                        titleError={titleError}
-                        titleInputRef={titleInputRef}
-                        onCancel={cancelEditor}
-                        onChange={setDraft}
-                        onSave={() => void saveEditor()}
-                      />
-                    ) : null}
                     <div
                       className="ecg-prompt-item"
                       data-active={activeIndex === index}
@@ -461,7 +449,7 @@ export function PromptManager(): ReactElement | null {
                 <div className="ecg-prompt-empty">{t("prompt_empty")}</div>
               )}
             </div>
-            {editorMode?.kind === "create" ? (
+            {editorMode ? (
               <PromptEditor
                 bodyError={bodyError}
                 draft={draft}
@@ -472,14 +460,13 @@ export function PromptManager(): ReactElement | null {
                 onChange={setDraft}
                 onSave={() => void saveEditor()}
               />
-            ) : null}
-            {!editorMode ? (
+            ) : (
               <div className="ecg-prompt-footer">
-                <button className="ecg-prompt-create-button" type="button" onClick={openCreateEditor}>
+                <button aria-label={t("prompt_action_add")} className="ecg-prompt-create-button" type="button" onClick={openCreateEditor}>
                   <ChatGptAddIcon />
                 </button>
               </div>
-            ) : null}
+            )}
             <AlertModal
               contentClassName="ecg-prompt-alert"
               description={deletePromptDescription}

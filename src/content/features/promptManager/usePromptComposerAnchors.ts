@@ -16,6 +16,7 @@ function syncPanelSide(form: HTMLElement, panelHost: HTMLElement): void {
   const spaceAbove = rect.top;
   const spaceBelow = window.innerHeight - rect.bottom;
   panelHost.setAttribute(promptPanelSideAttribute, spaceBelow > spaceAbove ? "bottom" : "top");
+  panelHost.style.setProperty("--ecg-prompt-panel-space", `${Math.floor(Math.max(spaceAbove, spaceBelow))}px`);
 }
 
 export function usePromptComposerAnchors(): PromptComposerAnchors | null {

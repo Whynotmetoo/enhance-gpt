@@ -1058,11 +1058,12 @@ body.light,
   box-shadow: 0 8px 12px rgb(0 0 0 / 8%), 0 0 1px rgb(0 0 0 / 62%);
   box-sizing: border-box;
   color: var(--text-primary, var(--ecg-text));
+  display: flex;
+  flex-direction: column;
   font-size: 14px;
   line-height: 20px;
-  max-height: min(560px, calc(100vh - 170px));
-  overflow-x: hidden;
-  overflow-y: auto;
+  max-height: min(560px, max(0px, calc(var(--ecg-prompt-panel-space, 100vh) - 16px)));
+  overflow: hidden;
   padding: 6px 0;
   pointer-events: auto;
   position: relative;
@@ -1074,6 +1075,7 @@ body.light,
   display: grid;
   gap: 0;
   max-height: 320px;
+  min-height: 0;
   overflow-x: hidden;
   overflow-y: auto;
   padding: 0 6px;
@@ -1205,17 +1207,21 @@ body.light,
 
 .ecg-prompt-editor {
   border-top: 1px solid var(--border-light, var(--ecg-line));
-  display: grid;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
   gap: 14px;
-  justify-self: end;
+  min-height: 0;
   padding: 16px;
   width: 100%;
 }
 
-.ecg-prompt-list-entry .ecg-prompt-editor {
-  border: 1px solid var(--border-light, var(--ecg-line));
-  border-radius: 16px;
-  margin: 4px 6px 8px auto;
+.ecg-prompt-editor-fields {
+  display: grid;
+  gap: 14px;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 1px;
 }
 
 .ecg-prompt-field {
@@ -1277,6 +1283,7 @@ body.light,
 .ecg-prompt-editor-actions,
 .ecg-prompt-alert-actions {
   display: flex;
+  flex-shrink: 0;
   gap: 8px;
   justify-content: flex-end;
 }
@@ -1285,6 +1292,7 @@ body.light,
   align-items: center;
   border-top: 1px solid var(--border-light, var(--ecg-line));
   display: flex;
+  flex-shrink: 0;
   justify-content: center;
   padding-top: 6px;
 }
