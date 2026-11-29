@@ -1,4 +1,14 @@
+import { outlineRightInset } from "./constants";
 import type { OutlineItem, RenderedOutlineItem } from "./types";
+
+const outlineContentGap = 12;
+const outlineMinWidth = 128;
+const outlineMaxWidth = 268;
+
+export function outlineWidthForContent(viewportWidth: number, contentRight: number): number {
+  const availableWidth = Math.floor(viewportWidth - contentRight - outlineRightInset - outlineContentGap);
+  return availableWidth >= outlineMinWidth ? Math.min(availableWidth, outlineMaxWidth) : 0;
+}
 
 function itemHasChildren(items: OutlineItem[], index: number): boolean {
   const nextItem = items[index + 1];

@@ -1432,10 +1432,8 @@ body.light,
   padding: 4px 0;
   pointer-events: auto;
   position: fixed;
-  right: 24px;
   scrollbar-width: thin;
   top: 86px;
-  width: clamp(178px, calc((100vw - 980px) / 2 - 48px), 268px);
   z-index: 49;
 }
 

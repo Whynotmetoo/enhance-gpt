@@ -12,6 +12,7 @@ export const pendingScrollDelayMs = 240;
 export const pendingScrollStepRatio = 0.7;
 export const pendingScrollMinStep = 480;
 export const pendingHeadingScrollMinStep = 1400;
+export const outlineRightInset = 24;
 export const outlineScrollTopOffset = 90;
 export const outlineScrollAlignmentTolerance = 12;
 export const outlineSmoothScrollDurationMs = 220;
