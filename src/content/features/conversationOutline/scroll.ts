@@ -126,10 +126,17 @@ function stopSmoothScroll(container: HTMLElement): void {
 function scrollContainerTo(container: HTMLElement, top: number, behavior: ScrollBehavior): void {
   stopSmoothScroll(container);
 
+  const isTimeline = container.matches(timelineScrollSelector);
   const direction = Math.sign(top - container.scrollTop);
-  if (direction && container.matches(timelineScrollSelector)) {
+  if (direction && isTimeline) {
     // The virtualized timeline uses wheel direction when choosing what to keep in view.
     container.dispatchEvent(new WheelEvent("wheel", { deltaY: direction, bubbles: true, cancelable: true }));
+  }
+
+  // Intermediate animation positions can remount turns and invalidate the target offset.
+  if (isTimeline && behavior === "smooth") {
+    container.scrollTo({ top, behavior: "instant" });
+    return;
   }
 
   if (behavior !== "smooth") {

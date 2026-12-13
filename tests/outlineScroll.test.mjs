@@ -21,7 +21,7 @@ test("clamps normal and reverse-flex scroll coordinates without losing negative 
   }
 });
 
-test("signals the direction of outline navigation before moving the ChatGPT timeline", () => {
+test("signals direction and skips animation frames when moving the ChatGPT timeline", () => {
   const saved = { document: globalThis.document, window: globalThis.window, WheelEvent: globalThis.WheelEvent };
   const calls = [];
   let isTimeline = true;
@@ -33,7 +33,7 @@ test("signals the direction of outline navigation before moving the ChatGPT time
     getBoundingClientRect: () => ({ top: 0 }),
     matches: (selector) => isTimeline && selector === "[data-app-action-timeline-scroll]",
     dispatchEvent: (event) => calls.push([event.type, event.deltaY, event.bubbles]),
-    scrollTo: (options) => calls.push(options.top)
+    scrollTo: ({ top, behavior }) => calls.push([top, behavior])
   };
   const target = { parentElement: scroller, getBoundingClientRect: () => ({ top }) };
   globalThis.document = {};
@@ -44,16 +44,20 @@ test("signals the direction of outline navigation before moving the ChatGPT time
 
   try {
     scrollResolvedOutlineTarget(target, "auto");
-    assert.deepEqual(calls, [["wheel", -1, true], 610]);
+    assert.deepEqual(calls, [["wheel", -1, true], [610, "auto"]]);
     calls.length = 0;
     top = 300;
     scrollResolvedOutlineTarget(target, "auto");
-    assert.deepEqual(calls, [["wheel", 1, true], 1110]);
+    assert.deepEqual(calls, [["wheel", 1, true], [1110, "auto"]]);
+    calls.length = 0;
+    top = -200;
+    scrollResolvedOutlineTarget(target, "smooth");
+    assert.deepEqual(calls, [["wheel", -1, true], [610, "instant"]]);
     calls.length = 0;
     top = -200;
     isTimeline = false;
     scrollResolvedOutlineTarget(target, "auto");
-    assert.deepEqual(calls, [610]);
+    assert.deepEqual(calls, [[610, "auto"]]);
   } finally {
     Object.assign(globalThis, saved);
   }
